@@ -1,0 +1,32 @@
+[package]
+name = "rainmill-pay"
+version = "0.1.0"
+description = "Payments for Laterite: invoices from any plugin's payable, gateways plugged in through an extension point, webhooks and a reconcile job as the source of truth, and an admin for invoices and payment methods"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rainmill/pay-plugin"
+publish = false
+
+[dependencies]
+# Laterite crates are version-only; the building workspace patches them to the
+# local checkout until Laterite publishes.
+laterite-core = "0.13"
+laterite-admin = "0.13"
+# The site component that shows an invoice and its payment methods.
+laterite-web = "0.13"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# The invoice's public hash.
+getrandom = "0.3"
+tracing = "0.1"
+
+[build-dependencies]
+# Embeds plugin.yaml, the version history and descriptors/, and checks the layout.
+laterite-core = "0.13"
+
+[dev-dependencies]
+laterite-core = { version = "0.13", features = ["sqlite", "postgres", "testing"] }
+laterite-auth = "0.13"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5", features = ["util"] }

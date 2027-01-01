@@ -1,0 +1,36 @@
+entity: pay_invoices
+path: /invoices
+title: Invoices
+permission: rainmill.pay.invoices
+menu: { under: rainmill.pay, icon: receipt, order: 1 }
+list:
+  order_by: id
+  order_dir: desc
+  row_click: "rainmill/pay/invoice/{id}"
+  no_records_message: No invoices yet.
+  search:
+    prompt: 'Search by number or email'
+  columns:
+    number: { searchable: true }
+    created_at: { type: datetime, label: Created }
+    customer_name: { label: Customer }
+    customer_email: { label: Email, searchable: true }
+    total: { type: rainmill.pay.amount, align: right }
+    currency: { label: Currency }
+    status:
+      type: status_pill
+      labels:
+        - { value: draft, label: Draft }
+        - { value: open, label: Open }
+        - { value: paid, label: Paid }
+        - { value: refunded, label: Refunded }
+        - { value: void, label: Void }
+  filters:
+    status:
+      type: select
+      options:
+        - { value: draft, label: Draft }
+        - { value: open, label: Open }
+        - { value: paid, label: Paid }
+        - { value: refunded, label: Refunded }
+        - { value: void, label: Void }

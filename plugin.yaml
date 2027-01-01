@@ -1,0 +1,45 @@
+code: rainmill.pay
+name: Pay
+description: Charges any plugin can take payment for, optional invoices, gateway plugins, webhooks and reconciliation.
+author: Rainmill
+icon: wallet
+homepage: https://github.com/rainmill/pay-plugin
+license: MIT OR Apache-2.0
+permissions:
+  rainmill.pay.charges:
+    label: See charges, record payments and void charges
+    group: Payments
+  rainmill.pay.invoices:
+    label: See and void invoices
+    group: Payments
+  rainmill.pay.methods:
+    label: Manage payment methods and payment settings
+    group: Payments
+navigation:
+  rainmill.pay:
+    label: Payments
+    icon: wallet
+    description: Charges, invoices and the ways customers pay them.
+settings:
+  rainmill.pay.settings:
+    label: Payments
+    description: Payment and invoice page addresses, invoice numbers.
+    category: Commerce
+    icon: wallet
+    permission: rainmill.pay.methods
+    fields:
+      payment_page:
+        label: Payment page address
+        span: 1/2
+        placeholder: /pay/{hash}
+        help: 'The site page where a charge is paid, with {hash} where the charge goes. Empty shows the built-in page.'
+      invoice_page:
+        label: Invoice page address
+        span: 1/2
+        placeholder: /invoices/{hash}
+        help: 'The site page showing an invoice, with {hash} where the invoice goes. Empty uses the payment page.'
+      number_prefix:
+        label: Invoice number prefix
+        span: 1/2
+        placeholder: INV-
+        help: 'Put before the invoice id: INV-000042.'

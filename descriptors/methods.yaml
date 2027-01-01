@@ -1,0 +1,30 @@
+entity: pay_methods
+path: /methods
+title: Payment Methods
+permission: rainmill.pay.methods
+menu: { under: rainmill.pay, icon: wallet, order: 3 }
+list:
+  creatable: true
+  deletable: true
+  reorder: true
+  no_records_message: No payment methods yet. Add one to let customers pay.
+  columns:
+    label: {}
+    gateway: { label: Gateway }
+    enabled: { type: boolean, label: Enabled }
+form:
+  title: Payment method
+  timestamps: true
+  fields:
+    gateway:
+      type: select
+      options: rainmill.pay.gateways
+      span: 1/2
+      label: Gateway
+      rules: [required]
+      help: 'A gateway a plugin registered. Its keys are kept with the gateway, never here.'
+    label:
+      span: 1/2
+      rules: [required, { max_length: 80 }]
+      help: 'What customers read, such as Card or Bank transfer.'
+    enabled: { type: switch, default: true }
