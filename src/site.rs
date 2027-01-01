@@ -228,6 +228,10 @@ impl Component for InvoiceComponent {
     }
 
     async fn run(&self, cx: &ComponentContext<'_>) -> Result<ComponentOutput, ThemeError> {
+        // With the invoices switch off there is no invoice to show.
+        if !laterite_admin::switches::is_on(cx.db, crate::INVOICES).await {
+            return Ok(ComponentOutput::data(json!({ "state": "missing" })));
+        }
         let hash = hash_of(cx);
         let lookup_action = format!("{PATH}/lookup");
         if hash.is_empty() {

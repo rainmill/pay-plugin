@@ -105,10 +105,10 @@ impl Extension for Card {
     }
 }
 
-/// A registry with the plugin (invoices on or off) and the fake gateway.
-pub fn registry(invoices: bool, provider: Arc<Provider>) -> Registry {
+/// A registry with the plugin and the fake gateway.
+pub fn registry(provider: Arc<Provider>) -> Registry {
     let mut registry = Registry::new();
-    laterite_admin::manifest::register(&PayModule::new(invoices), &mut registry);
+    laterite_admin::manifest::register(&PayModule, &mut registry);
     registry.set_owner(ModuleId::new("acme.gateway"));
     registry.add(ExtensionReg::new(
         rainmill_pay::POINT,
@@ -117,6 +117,17 @@ pub fn registry(invoices: bool, provider: Arc<Provider>) -> Registry {
         Arc::new(Card(provider)),
     ));
     registry
+}
+
+/// Turns the invoices switch off, as Settings > Features does.
+pub async fn invoices_off(db: &Db) {
+    laterite_admin::settings::set(
+        db,
+        laterite_admin::switches::CODE,
+        &json!({ "rainmill.pay.invoices": false }),
+    )
+    .await
+    .unwrap();
 }
 
 /// Every charge event heard, by name and charge id.

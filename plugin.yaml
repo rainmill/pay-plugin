@@ -5,6 +5,10 @@ author: Rainmill
 icon: wallet
 homepage: https://github.com/rainmill/pay-plugin
 license: MIT OR Apache-2.0
+switches:
+  rainmill.pay.invoices:
+    label: Invoices
+    description: Numbered invoices over charges, the invoice component and the guest lookup.
 permissions:
   rainmill.pay.charges:
     label: See charges, record payments and void charges

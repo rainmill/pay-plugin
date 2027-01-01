@@ -11,7 +11,8 @@
 //!
 //! **Invoices** are an optional layer: an invoice numbers what is owed,
 //! keeps its lines and owns one charge, and follows it when it is paid or
-//! refunded. `[plugins.rainmill.pay] invoices = false` leaves them out.
+//! refunded. The feature switch `rainmill.pay.invoices` (Settings >
+//! Features) turns them off.
 //!
 //! ```ignore
 //! let charge = rainmill_pay::create_charge(
@@ -71,28 +72,17 @@ pub(crate) fn install_gateways(gateways: Gateways) {
 }
 
 /// This plugin's entry point, collected by the generated plugins manifest.
-/// Invoices are on unless the configuration turns them off.
 pub fn module() -> Box<dyn Module> {
-    Box::new(PayModule::new(settings::PayConfig::load().invoices))
+    Box::new(PayModule)
 }
+
+/// The feature switch of the invoice layer: the Invoices screen and pages,
+/// the invoice component and the guest lookup.
+pub const INVOICES: &str = "rainmill.pay.invoices";
 
 /// The Rainmill Pay plugin.
-pub struct PayModule {
-    invoices: bool,
-}
-
-impl PayModule {
-    /// The plugin, with the invoice layer on or off.
-    pub fn new(invoices: bool) -> Self {
-        Self { invoices }
-    }
-}
-
-impl Default for PayModule {
-    fn default() -> Self {
-        Self::new(true)
-    }
-}
+#[derive(Default)]
+pub struct PayModule;
 
 /// What `plugin.yaml` declares: the id, the name and what the plugin needs.
 fn manifest() -> &'static laterite_core::manifest::Manifest {
@@ -115,22 +105,21 @@ impl Module for PayModule {
 
     fn register(&self, registry: &mut Registry) {
         gateway::register(registry);
-        public::register(registry, self.invoices);
-        admin::register(registry, self.invoices);
+        public::register(registry);
+        admin::register(registry);
         registry.add(ComponentReg::new(
             "rainmill.pay.charge",
             "Payment",
             Arc::new(site::ChargeComponent),
         ));
-        if self.invoices {
-            registry.add(ComponentReg::new(
-                "rainmill.pay.invoice",
-                "Invoice",
-                Arc::new(site::InvoiceComponent),
-            ));
-            registry.listen::<ChargePaid>(invoices::FollowCharge);
-            registry.listen::<ChargeRefunded>(invoices::FollowCharge);
-        }
+        registry.add(ComponentReg::new(
+            "rainmill.pay.invoice",
+            "Invoice",
+            Arc::new(site::InvoiceComponent),
+        ));
+        // An invoice that exists follows its charge whatever the switch says.
+        registry.listen::<ChargePaid>(invoices::FollowCharge);
+        registry.listen::<ChargeRefunded>(invoices::FollowCharge);
         registry.add_schedule(
             ScheduleEntry::new(flow::RECONCILE, "*/10 * * * *")
                 .description("Asks payment gateways about payments still pending.")

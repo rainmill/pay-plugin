@@ -183,7 +183,7 @@ Route | Does
 `GET /pay/{hash}/return` | Asks `status` about pending payments, then `303` to the charge's return address or payment page.
 `POST /pay/webhooks/{gateway}` | Hands the delivery to `webhook`: `200`, `400` refused, `404` unknown gateway, `503` retry.
 `POST /pay/webhooks/{gateway}/{name}` | The same, with `name`.
-`POST /pay/lookup` | With invoices on: `number` and `email` of an open invoice, `303` to its page; `422` otherwise.
+`POST /pay/lookup` | `number` and `email` of an open invoice, `303` to its page; `422` otherwise; `404` with the invoices switch off.
 
 JSON answer of `checkout`:
 
@@ -231,7 +231,7 @@ Component | Property | Gives
 `submitted` | Nothing: a payment is being confirmed.
 `paid`, `refunded`, `void` | Nothing.
 `lookup` | `lookup_action` (invoice component with no hash).
-`missing` | Nothing.
+`missing` | Nothing; also every invoice with the invoices switch off.
 
 ## Invoices
 
@@ -260,19 +260,17 @@ Function | Does
 `invoices::lookup(db, number, email)` | The open invoice with that number and email.
 `void_invoice(db, id, comment, actor)` | Voids it and its charge.
 
-```toml
-# config/default.toml
-[plugins.rainmill.pay]
-invoices = false
-```
+Invoices sit under the feature switch `rainmill.pay.invoices`, on by default, set in Settings > Features. Off, it hides the Invoices entry, the Invoices screen and an invoice's page (both answer `404`), the invoice component shows `missing`, and the lookup route answers `404`. Charges are taken and paid the same either way, and an invoice that exists still follows its charge.
 
-Key | Default | Does
---- | --- | ---
-`invoices` | `true` | `false` leaves out the Invoices screen, the invoice component, the lookup route and invoices following their charges.
+```rust
+if laterite_admin::switches::is_on(&db, rainmill_pay::INVOICES).await {
+    let invoice = create_invoice(&db, &payable).await?;
+}
+```
 
 ## Admin
 
-**Payments** holds **Invoices** (with invoices on), **Charges** and **Payment Methods**. A charge's page lists its lines, payments and status log, records an offline payment and voids it. An invoice's page lists its items and status log, links its charge and voids it.
+**Payments** holds **Invoices** (with the invoices switch on), **Charges** and **Payment Methods**. A charge's page lists its lines, payments and status log, records an offline payment and voids it. An invoice's page lists its items and status log, links its charge and voids it.
 
 Permission | Allows
 --- | ---

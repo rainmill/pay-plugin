@@ -1,6 +1,5 @@
 //! The plugin's settings (Settings > Payments): where the site shows a
-//! charge and an invoice, and the invoice number prefix; and its section of
-//! the application's configuration, which turns invoices on or off.
+//! charge and an invoice, and the invoice number prefix.
 
 use laterite_admin::settings::SettingsModel;
 use laterite_core::Db;
@@ -70,31 +69,5 @@ impl PaySettings {
             "" => None,
             page => Some(page.replace("{hash}", hash)),
         }
-    }
-}
-
-/// `[plugins.rainmill.pay]` in the application's configuration.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
-pub struct PayConfig {
-    /// Whether the invoice layer is on: the Invoices screen, the invoice
-    /// component, the guest lookup and invoices following their charges.
-    /// `true` unless set.
-    pub invoices: bool,
-}
-
-impl Default for PayConfig {
-    fn default() -> Self {
-        Self { invoices: true }
-    }
-}
-
-impl PayConfig {
-    /// The application's section, or the defaults when it cannot be read.
-    pub fn load() -> Self {
-        laterite_core::config::plugin::<Self>(crate::MODULE_ID).unwrap_or_else(|e| {
-            tracing::error!(error = %e, "[plugins.rainmill.pay] could not be read; using the defaults");
-            Self::default()
-        })
     }
 }

@@ -56,16 +56,17 @@ fn statuses(log: &[store::LogEntry]) -> Vec<&str> {
 async fn a_charge_is_paid_through_a_gateway_with_invoices_off() {
     let (db, _guard) = common::db().await;
     let provider = Arc::new(Provider::default());
-    let registry = common::registry(false, provider.clone());
-    // The invoice layer is absent: no component, no resource, no lookup.
-    assert!(!registry
-        .items::<ComponentReg>()
-        .iter()
-        .any(|c| c.code == "rainmill.pay.invoice"));
-    assert!(!registry
-        .items::<laterite_admin::Resource>()
-        .iter()
-        .any(|r| r.base_path == "/invoices"));
+    let registry = common::registry(provider.clone());
+    common::invoices_off(&db).await;
+    // The invoice layer sits under its switch: the resource names it.
+    assert!(
+        registry
+            .items::<laterite_admin::Resource>()
+            .iter()
+            .any(|r| r.base_path == "/invoices"
+                && r.switch.as_deref() == Some(rainmill_pay::INVOICES))
+    );
+    assert!(!laterite_admin::switches::is_on(&db, rainmill_pay::INVOICES).await);
     let gateways = Gateways::of(&registry);
     let heard = Heard::default();
     let events = common::events(&db, &heard, false);
@@ -253,7 +254,7 @@ async fn a_charge_request_is_checked() {
 #[tokio::test]
 async fn the_offline_gateway_waits_for_a_recorded_payment() {
     let (db, _guard) = common::db().await;
-    let registry = common::registry(false, Arc::new(Provider::default()));
+    let registry = common::registry(Arc::new(Provider::default()));
     let gateways = Gateways::of(&registry);
     let cx = FlowCx::new(&db, &gateways);
     store::save_method(&db, MANUAL, "Bank transfer", true, 0)
@@ -283,7 +284,7 @@ async fn the_offline_gateway_waits_for_a_recorded_payment() {
 #[tokio::test]
 async fn a_client_side_checkout_is_confirmed_by_the_gateway() {
     let (db, _guard) = common::db().await;
-    let registry = common::registry(false, Arc::new(Provider::default()));
+    let registry = common::registry(Arc::new(Provider::default()));
     let gateways = Gateways::of(&registry);
     let cx = FlowCx::new(&db, &gateways);
     store::save_method(&db, CARD, "Card", true, 0)
@@ -337,7 +338,7 @@ async fn a_client_side_checkout_is_confirmed_by_the_gateway() {
 async fn the_reconcile_job_asks_about_pending_payments_less_and_less_often() {
     let (db, _guard) = common::db().await;
     let provider = Arc::new(Provider::default());
-    let registry = common::registry(false, provider.clone());
+    let registry = common::registry(provider.clone());
     let gateways = Gateways::of(&registry);
     let heard = Heard::default();
     let events = common::events(&db, &heard, false);
@@ -401,7 +402,7 @@ async fn the_reconcile_job_asks_about_pending_payments_less_and_less_often() {
 async fn an_invoice_is_paid_through_its_charge() {
     let (db, _guard) = common::db().await;
     let provider = Arc::new(Provider::default());
-    let registry = common::registry(true, provider.clone());
+    let registry = common::registry(provider.clone());
     assert!(registry
         .items::<ComponentReg>()
         .iter()

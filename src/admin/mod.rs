@@ -37,31 +37,16 @@ pub const GATEWAY_OPTIONS: &str = "rainmill.pay.gateways";
 /// The column type showing an amount in minor units in its row's currency.
 pub const AMOUNT_COLUMN: &str = "rainmill.pay.amount";
 
-/// The invoices resource, registered when invoices are on.
-const INVOICES_DESCRIPTOR: &str = "optional/invoices.yaml";
-
-pub(crate) fn register(registry: &mut Registry, invoices: bool) {
+pub(crate) fn register(registry: &mut Registry) {
     registry.add_screen(ScreenReg::new("/charge", CHARGES, Arc::new(ChargePages)));
     registry.add_option_source(OptionSourceReg::new(
         GATEWAY_OPTIONS,
         Arc::new(GatewayOptions),
     ));
     registry.add(ColumnTypeReg::new(Arc::new(AmountColumn)));
-    if invoices {
-        registry.add_screen(ScreenReg::new("/invoice", INVOICES, Arc::new(InvoicePages)));
-        let text = crate::manifest()
-            .descriptors()
-            .iter()
-            .find(|(file, _)| *file == INVOICES_DESCRIPTOR)
-            .map(|(_, text)| *text)
-            .expect("descriptors/optional/invoices.yaml is embedded");
-        let resource = laterite_admin::descriptor::from_yaml(
-            text,
-            &format!("descriptors/{INVOICES_DESCRIPTOR}"),
-        )
-        .unwrap_or_else(|e| panic!("rainmill.pay: {e}"));
-        registry.add_resource(resource);
-    }
+    registry.add_screen(
+        ScreenReg::new("/invoice", INVOICES, Arc::new(InvoicePages)).switch(crate::INVOICES),
+    );
 }
 
 /// The registered gateways, for a payment method's Gateway field.

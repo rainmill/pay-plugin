@@ -1,6 +1,7 @@
 //! The public routes: the built-in payment page, checkout, a client-side
 //! confirmation, the return from a provider's page, the gateways' webhooks,
-//! and with invoices on, the guest invoice lookup. `{hash}` is a charge's.
+//! and while the invoices switch is on, the guest invoice lookup. `{hash}` is
+//! a charge's.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -31,8 +32,8 @@ pub const PATH: &str = "/pay";
 /// `/pay/webhooks/{gateway}/{name}`.
 pub const WEBHOOKS: &str = "/pay/webhooks";
 
-pub(crate) fn register(registry: &mut Registry, invoices: bool) {
-    registry.add_public_route(PublicRouteReg::new(PATH, Arc::new(Pages { invoices })));
+pub(crate) fn register(registry: &mut Registry) {
+    registry.add_public_route(PublicRouteReg::new(PATH, Arc::new(Pages)));
     registry
         .add_public_route(PublicRouteReg::new(WEBHOOKS, Arc::new(Webhooks)).skip_origin_check());
 }
@@ -167,9 +168,7 @@ fn failure(e: FlowError, json: bool, back: &str) -> Response {
     }
 }
 
-struct Pages {
-    invoices: bool,
-}
+struct Pages;
 
 impl PublicRoute for Pages {
     fn mount(&self, ctx: &RouteCtx) -> Router {
@@ -181,9 +180,8 @@ impl PublicRoute for Pages {
             ctx.clone(),
             ctx.clone(),
         );
-        let mut router = Router::new();
-        if self.invoices {
-            router = router.route(
+        Router::new()
+            .route(
                 "/lookup",
                 post(
                     move |headers: HeaderMap, Form(form): Form<HashMap<String, String>>| {
@@ -191,9 +189,7 @@ impl PublicRoute for Pages {
                         async move { lookup(&ctx, &headers, &form).await }
                     },
                 ),
-            );
-        }
-        router
+            )
             .route(
                 "/{hash}",
                 get(move |Path(hash): Path<String>| {
@@ -297,8 +293,12 @@ async fn came_back(ctx: &RouteCtx, hash: &str) -> Response {
 }
 
 /// A guest finds an open invoice by its number and their email. A mismatch
-/// says the same whether or not an invoice has that number.
+/// says the same whether or not an invoice has that number. Not found while
+/// the invoices switch is off.
 async fn lookup(ctx: &RouteCtx, headers: &HeaderMap, form: &HashMap<String, String>) -> Response {
+    if !laterite_admin::switches::is_on(ctx.db(), crate::INVOICES).await {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let json = wants_json(headers);
     let field = |k: &str| {
         form.get(k)

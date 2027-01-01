@@ -23,10 +23,14 @@ use tower::ServiceExt;
 
 const BASE: &str = "/rainmill/pay";
 
-fn app(db: &Db, invoices: bool) -> Router {
+/// The admin and the public routes, with the invoices switch on or off.
+async fn app(db: &Db, invoices: bool) -> Router {
     use laterite_admin::routes::{PublicRouteReg, ScreenReg};
     use laterite_admin::{Permission, Resource};
-    let mut registry = common::registry(invoices, Arc::new(Provider::default()));
+    if !invoices {
+        common::invoices_off(db).await;
+    }
+    let mut registry = common::registry(Arc::new(Provider::default()));
     let mut resources = registry.take::<Resource>();
     for r in &mut resources {
         r.base_path = format!("{BASE}{}", r.base_path);
@@ -44,6 +48,7 @@ fn app(db: &Db, invoices: bool) -> Router {
     let public_routes = registry.take::<PublicRouteReg>();
     let nav = registry.take::<laterite_admin::nav::NavItem>();
     let settings = registry.take::<laterite_admin::settings::SettingsItem>();
+    let switches = registry.take::<laterite_admin::switches::SwitchReg>();
     let mut config = AdminConfig::default();
     config.storage_dir = std::env::temp_dir()
         .join(format!("rainmill-pay-{}", std::process::id()))
@@ -61,6 +66,7 @@ fn app(db: &Db, invoices: bool) -> Router {
             public_routes,
             nav,
             settings,
+            switches,
             plugin_defined: Arc::new(registry),
             ..Default::default()
         },
@@ -166,7 +172,7 @@ fn order() -> ChargeRequest {
 #[tokio::test]
 async fn a_customer_pays_a_charge_and_the_webhook_settles_it() {
     let (db, _guard) = common::db().await;
-    let app = app(&db, false);
+    let app = app(&db, false).await;
     store::save_method(&db, CARD, "Card", true, 0)
         .await
         .unwrap();
@@ -241,7 +247,7 @@ async fn a_customer_pays_a_charge_and_the_webhook_settles_it() {
 #[tokio::test]
 async fn a_client_side_checkout_answers_json_and_is_confirmed() {
     let (db, _guard) = common::db().await;
-    let app = app(&db, false);
+    let app = app(&db, false).await;
     store::save_method(&db, CARD, "Card", true, 0)
         .await
         .unwrap();
@@ -280,7 +286,7 @@ async fn a_client_side_checkout_answers_json_and_is_confirmed() {
 #[tokio::test]
 async fn a_guest_finds_an_invoice_by_number_and_email() {
     let (db, _guard) = common::db().await;
-    let app = app(&db, true);
+    let app = app(&db, true).await;
     let payable = Payable::new("EUR", Customer::new("Ada", "ada@acme.test")).line(Line::new(
         "Consulting",
         1,
@@ -311,17 +317,16 @@ async fn a_guest_finds_an_invoice_by_number_and_email() {
         "a wrong email reads the same as a number nobody has"
     );
 
-    // Without invoices there is no lookup.
-    let (db2, _guard2) = common::db().await;
-    let bare = self::app(&db2, false);
-    let (status, _, _) = send(&bare, submit("/pay/lookup", &body)).await;
-    assert!(status.is_client_error());
+    // With the invoices switch off there is no lookup.
+    common::invoices_off(&db).await;
+    let (status, _, _) = send(&app, submit("/pay/lookup", &body)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
 async fn the_admin_shows_charges_records_an_offline_payment_and_voids_an_invoice() {
     let (db, _guard) = common::db().await;
-    let app = app(&db, true);
+    let app = app(&db, true).await;
     let root = superuser(&db).await;
 
     for page in ["charges", "methods", "methods/new", "invoices"] {
@@ -384,12 +389,26 @@ async fn the_admin_shows_charges_records_an_offline_payment_and_voids_an_invoice
 }
 
 #[tokio::test]
-async fn without_invoices_the_admin_has_no_invoice_screens() {
+async fn with_the_invoices_switch_off_the_admin_has_no_invoice_screens() {
     let (db, _guard) = common::db().await;
-    let app = app(&db, false);
+    let app = app(&db, false).await;
     let root = superuser(&db).await;
-    let (status, _, _) = send(&app, admin_get(&format!("/admin{BASE}/charges"), &root)).await;
+    let (status, _, body) = send(&app, admin_get(&format!("/admin{BASE}/charges"), &root)).await;
     assert_eq!(status, StatusCode::OK);
+    assert!(
+        !body.contains(&format!("href=\"/admin{BASE}/invoices\"")),
+        "no Invoices entry: {body}"
+    );
     let (status, _, _) = send(&app, admin_get(&format!("/admin{BASE}/invoices"), &root)).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _, _) = send(&app, admin_get(&format!("/admin{BASE}/invoice/1"), &root)).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    // Charges are taken and paid the same.
+    let created = create_charge(&db, &order()).await.unwrap();
+    let (status, _, _) = send(
+        &app,
+        admin_get(&format!("/admin{BASE}/charge/{}", created.id), &root),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
 }
